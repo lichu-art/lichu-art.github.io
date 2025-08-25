@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>双人电子斗蛐蛐</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        body {
+            background-color: #f5f1e6;
+            color: #333;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .container {
+            background-color: #fff;
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1, h2, h3 {
+            color: #8b5a2b;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .btn {
+            background-color: #8b5a2b;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: background-color 0.3s;
+        }
+        .btn:hover {
+            background-color: #6d4c2f;
+        }
+        .btn-secondary {
+            background-color: #d2b48c;
+        }
+        .btn-secondary:hover {
+            background-color: #b8860b;
+        }
+        .module {
+            display: none; /* 默认隐藏所有模块，通过JS切换显示 */
+        }
+        .module.active {
+            display: block;
+        }
+        .log-box, .cricket-list, .battle-log {
+            height: 200px;
+            border: 1px solid #d2b48c;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 15px 0;
+            overflow-y: auto;
+            background-color: #faf6f0;
+        }
+        .form-group {
+            margin: 10px 0;
+        }
+        label {
+            display: inline-block;
+            width: 120px;
+            font-weight: bold;
+            color: #6d4c2f;
+        }
+        select, input {
+            padding: 8px;
+            border: 1px solid #d2b48c;
+            border-radius: 5px;
+            width: calc(100% - 130px);
+            max-width: 300px;
+        }
+        .cricket-card {
+            border: 1px solid #d2b48c;
+            border-radius: 5px;
+            padding: 10px;
+            margin: 8px 0;
+            background-color: #fff8e7;
+        }
+        .rarity-common { color: #666; }
+        .rarity-rare { color: #4169e1; }
+        .rarity-epic { color: #9932cc; }
+        .rarity-legend { color: #ffd700; }
+        .battle-turn {
+            margin: 8px 0;
+            padding: 5px;
+            border-left: 3px solid #8b5a2b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>双人电子斗蛐蛐</h1>
+        <!-- 首页模块 -->
+        <div id="home" class="module active">
+            <div style="text-align: center; margin-top: 50px;">
+                <button class="btn" onclick="showModule('capture')">1. 捕捉蛐蛐</button>
+                <button class="btn" onclick="showModule('battle')">2. 双人对战</button>
+                <button class="btn" onclick="showModule('warehouse')">3. 我的蛐蛐</button>
+            </div>
+        </div>
+
+        <!-- 捕捉蛐蛐模块 -->
+        <div id="capture" class="module">
+            <h2>捕捉蛐蛐</h2>
+            <div class="form-group">
+                <label>选择场景：</label>
+                <select id="capture-scene">
+                    <option value="grass">郊外草地（普通蛐蛐多）</option>
+                    <option value="forest">山林树丛（稀有蛐蛐多）</option>
+                    <option value="cave">石缝山洞（高防御蛐蛐多）</option>
+                    <option value="stream">溪边湿地（高敏捷蛐蛐多）</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>选择道具：</label>
+                <select id="capture-tool">
+                    <option value="normal-net" data-rate="0.6">普通捕虫网（成功率60%）</option>
+                    <option value="high-net" data-rate="0.8">高级捕虫网（成功率80%）</option>
+                    <option value="trap" data-rate="0.9">蛐蛐陷阱（成功率90%，需等1回合）</option>
+                </select>
+            </div>
+            <button class="btn" onclick="startCapture()">开始捕捉</button>
+            <button class="btn btn-secondary" onclick="showModule('home')">返回首页</button>
+            <div class="log-box" id="capture-log">
+                日志：选择场景和道具，点击「开始捕捉」...
+            </div>
+        </div>
+
+        <!-- 双人对战模块 -->
+        <div id="battle" class="module">
+            <h2>双人对战</h2>
+            <div class="form-group">
+                <label>对战模式：</label>
+                <select id="battle-mode" onchange="switchBattleMode()">
+                    <option value="create">创建房间</option>
+                    <option value="join">加入房间</option>
+                </select>
+            </div>
+            <!-- 创建房间区域 -->
+            <div id="create-room" class="battle-mode-area">
+                <div class="form-group">
+                    <label>你的房间号：</label>
+                    <input type="text" id="room-id" value="" readonly placeholder="点击创建房间生成">
+                </div>
+                <div class="form-group">
+                    <label>选择你的蛐蛐：</label>
+                    <select id="battle-creator-cricket">
+                        <option value="">暂无蛐蛐，请先捕捉</option>
+                    </select>
+                </div>
+                <button class="btn" onclick="createRoom()">创建房间</button>
+                <div id="creator-status" style="margin:10px 0; color:#8b5a2b;">未创建房间</div>
+            </div>
+            <!-- 加入房间区域 -->
+            <div id="join-room" class="battle-mode-area" style="display: none;">
+                <div class="form-group">
+                    <label>输入房间号：</label>
+                    <input type="text" id="join-room-id" placeholder="输入对方的房间号">
+                </div>
+                <div class="form-group">
+                    <label>选择你的蛐蛐：</label>
+                    <select id="battle-joiner-cricket">
+                        <option value="">暂无蛐蛐，请先捕捉</option>
+                    </select>
+                </div>
+                <button class="btn" onclick="joinRoom()">加入房间</button>
+                <div id="joiner-status" style="margin:10px 0; color:#8b5a2b;">未加入房间</div>
+            </div>
+            <!-- 战斗区域（默认隐藏） -->
+            <div id="battle-arena" style="display: none; margin-top:20px;">
+                <h3>战斗中</h3>
+                <div style="display: flex; justify-content: space-between; margin:15px 0;">
+                    <div>
+                        <h4>你的蛐蛐：<span id="my-cricket-name">-</span></h4>
+                        <p>力量：<span id="my-power">-</span> | 敏捷：<span id="my-agility">-</span> | 防御：<span id="my-defense">-</span> | 耐力：<span id="my-stamina">-</span></p>
+                    </div>
+                    <div>
+                        <h4>对手蛐蛐：<span id="enemy-cricket-name">-</span></h4>
+                        <p>力量：<span id="enemy-power">-</span> | 敏捷：<span id="enemy-agility">-</span> | 防御：<span id="enemy-defense">-</span> | 耐力：<span id="enemy-stamina">-</span></p>
+                    </div>
+                </div>
+                <button class="btn" id="battle-next-turn" onclick="nextBattleTurn()" disabled>下一回合</button>
+                <div class="battle-log" id="battle-log">
+                    战斗日志：等待双方准备就绪...
+                </div>
+            </div>
+            <button class="btn btn-secondary" onclick="resetBattle()" style="margin-top:15px;">退出对战</button>
+        </div>
+
+        <!-- 我的蛐蛐仓库 -->
+        <div id="warehouse" class="module">
+            <h2>我的蛐蛐</h2>
+            <button class="btn btn-secondary" onclick="showModule('home')">返回首页</button>
+            <div class="cricket-list" id="cricket-warehouse">
+                暂无蛐蛐，快去「捕捉蛐蛐」页面捕捉吧！
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局数据：蛐蛐品种库（基础属性+稀有度）
+        const cricketTypes = [
+            {
+                type: "green-head",
+                name: "青头蟀",
+                rarity: "common", // 普通
+                rarityName: "普通",
+                baseAttr: { power: 5-8, agility: 4-7, defense: 3-6, stamina: 10-15 },
+                skill: "猛咬", desc: "普通攻击，有50%概率额外造成1点伤害"
+            },
+            {
+                type: "yellow-tooth",
+                name: "黄牙蟀",
+                rarity: "common",
+                rarityName: "普通",
+                baseAttr: { power: 4-7, agility: 5-8, defense: 4-7, stamina: 12-16 },
+                skill: "快攻", desc: "敏捷优先，攻击后有30%概率再次攻击"
+            },
+            {
+                type: "purple-oil",
+                name: "紫油蟀",
+                rarity: "rare", // 稀有
+                rarityName: "稀有",
+                baseAttr: { power: 7-10, agility: 6-9, defense: 5-8, stamina: 15-20 },
+                skill: "紫雾", desc: "攻击时降低对手1点防御（持续2回合）"
+            },
+            {
+                type: "iron-head",
+                name: "铁头蟀",
+                rarity: "rare",
+                rarityName: "稀有",
+                baseAttr: { power: 6-9, agility: 3-6, defense: 8-12, stamina: 18-25 },
+                skill: "铁头撞击", desc: "无视对手2点防御，自身承受1点反伤"
+            },
+            {
+                type: "gold-wing",
+                name: "金翅蟀",
+                rarity: "epic", // 史诗
+                rarityName: "史诗",
+                baseAttr: { power: 8-12, agility: 9-13, defense: 6-10, stamina: 20-28 },
+                skill: "极速突袭", desc: "必定先手攻击，有40%概率暴击（伤害×2）"
+            },
+            {
+                type: "red-eyebrow",
+                name: "红眉巨蟀",
+                rarity: "epic",
+                rarityName: "史诗",
+                baseAttr: { power: 10-14, agility: 5-8, defense: 9-13, stamina: 25-32 },
+                skill: "狂怒", desc: "自身耐力低于50%时，力量+3"
+            },
+            {
+                type: "jade-body",
+                name: "玉身蟋",
+                rarity: "legend", // 传说
+                rarityName: "传说",
+                baseAttr: { power: 12-16, agility: 8-12, defense: 10-14, stamina: 30-40 },
+                skill: "玉甲护体", desc: "每回合自动恢复2点耐力，攻击时有20%概率免疫伤害"
+            },
+            {
+                type: "thunder-voice",
+                name: " thunder-voice",
+                rarity: "legend",
+                rarityName: "传说",
+                baseAttr: { power: 14-18, agility: 10-14, defense: 8-12, stamina: 28-38 },
+                skill: "雷鸣震击", desc: "攻击时对对手造成当前耐力10%的额外伤害，无视防御"
+            }
+        ];
+
+        // 玩家数据（存储在LocalStorage，刷新不丢失）
+        let playerData = JSON.parse(localStorage.getItem("cricketPlayerData")) || {
+            crickets: [] // 玩家拥有的蛐蛐列表
+        };
+
+        // 对战数据（临时存储在LocalStorage，用于双人联机）
+        let battleData = JSON.parse(localStorage.getItem("cricketBattleData")) || {
+            rooms: {}, // 房间列表：{ 房间号: { creator: 房主蛐蛐, joiner: 加入者蛐蛐, status: 'waiting/playing/ended' } }
+            currentRoom: null, // 当前玩家所在房间号
+            role: null // 当前玩家角色：creator/joiner
+        };
+
+        // 切换模块显示
+        function showModule(moduleId) {
+            // 隐藏所有模块
+            document.querySelectorAll(".module").forEach(module => {
+                module.classList.remove("active");
+            });
+            // 显示目标模块
+            document.getElementById(moduleId).classList.add("active");
+            // 刷新仓库和对战蛐蛐选择列表
+            if (moduleId === "warehouse") refreshWarehouse();
+            if (moduleId === "battle") refreshBattleCricketSelect();
+        }
+
+        // 刷新我的蛐蛐仓库
+        function refreshWarehouse() {
+            const warehouseEl = document.getElementById("cricket-warehouse");
+            if (playerData.crickets.length === 0) {
+                warehouseEl.innerHTML = "暂无蛐蛐，快去「捕捉蛐蛐」页面捕捉吧！";
+                return;
+            }
+            // 生成蛐蛐卡片
+            let html = "";
+            playerData.crickets.forEach((cricket, index) => {
+                html += `
+                    <div class="cricket-card">
+                        <h4>${cricket.name} <span class="rarity-${cricket.rarity}">（${cricket.rarityName}）</span></h4>
+                        <p>属性：力量${cricket.attr.power} | 敏捷${cricket.attr.agility} | 防御${cricket.attr.defense} | 耐力${cricket.attr.stamina}</p>
+                        <p>技能：【${cricket.skill}】${cricket.skillDesc}</p>
+                        <p>编号：#${cricket.id} | 捕捉于：${cricket.captureTime}</p>
+                        <button class="btn btn-secondary" style="padding:5px 10px; font-size:14px;" onclick="releaseCricket(${index})">放生</button>
+                    </div>
+                `;
+            });
+            warehouseEl.innerHTML = html;
+            // 保存数据到LocalStorage
+            savePlayerData();
+        }
+
+        // 放生蛐蛐
+        function releaseCricket(index) {
+            if (confirm(`确定要放生「${playerData.crickets[index].name}」吗？`)) {
+                playerData.crickets.splice(index, 1);
+                refreshWarehouse();
+            }
+        }
+
+        // 刷新对战时的蛐蛐选择列表
+        function refreshBattleCricketSelect() {
+            const creatorSelect = document.getElementById("battle-creator-cricket");
+            const joinerSelect = document.getElementById("battle-joiner-cricket");
+            if (playerData.crickets.length === 0) {
+                creatorSelect.innerHTML = '<option value="">暂无蛐蛐，请先捕捉</option>';
+                joinerSelect.innerHTML = '<option value="">暂无蛐蛐，请先捕捉</option>';
+                return;
+            }
+            // 生成选项
+            let options = '<option value="">选择你的蛐蛐</option>';
+            playerData.crickets.forEach((cricket, index) => {
+                options += `<option value="${index}">${cricket.name}（力${cricket.attr.power}/敏${cricket.attr.agility}/防${cricket.attr.defense}/耐${cricket.attr.stamina}）</option>`;
+            });
+            creatorSelect.innerHTML = options;
+            joinerSelect.innerHTML = options;
+        }
+
+        // 开始捕捉蛐蛐
+        function startCapture() {
+            const scene = document.getElementById("capture-scene").value;
+            const toolEl = document.getElementById("capture-tool");
+            const tool = toolEl.value;
+            const captureRate = parseFloat(toolEl.options[toolEl.selectedIndex].dataset.rate);
+            const logEl = document.getElementById("capture-log");
+            
+            // 清空日志，添加捕捉过程
+            logEl.innerHTML = `[${getCurrentTime()}] 你来到了${getSceneName(scene)}，拿出了${getToolName(tool)}，开始等待蛐蛐出现...<br>`;
+            
+            // 模拟捕捉等待（1秒后出结果）
+            setTimeout(() => {
+                // 1. 随机是否遇到蛐蛐（场景不同概率不同）
+                const meetRate = getSceneMeetRate(scene);
+                const isMeet = Math.random() < meetRate;
+                if (!isMeet) {
+                    logEl.innerHTML += `[${getCurrentTime()}] 等待了很久，没有蛐蛐出现，下次再来试试吧！<br>`;
+                    return;
+                }
+                
+                // 2. 随机蛐蛐品种（场景影响稀有度）
+                const cricket = generateRandomCricket(scene);
+                logEl.innerHTML += `[${getCurrentTime()}] 出现了！是一只${cricket.rarityName}的${cricket.name}！<br>`;
+                logEl.innerHTML += `[${getCurrentTime()}] 它的属性：力量${cricket.attr.power} | 敏捷${cricket.attr.agility} | 防御${cricket.attr.defense} | 耐力${cricket.attr.stamina}<br>`;
+                
+                // 3. 陷阱道具额外等待1回合
+                if (tool === "trap") {
+                    logEl.innerHTML += `[${getCurrentTime()}] 你布置了蛐蛐陷阱，需要再等1回合...<br>`;
+                    setTimeout(() => {
+                        judgeCaptureResult(cricket, captureRate, logEl);
+                    }, 1500);
+                } else {
+                    judgeCaptureResult(cricket, captureRate, logEl);
+                }
+            }, 1500);
+        }
+
+        // 判断捕捉结果
+        function judgeCaptureResult(cricket, rate, logEl) {
+            const isSuccess = Math.random() < rate;
+            if (isSuccess) {
+                // 捕捉成功，添加到玩家数据
+                cricket.id = Date.now(); // 用时间戳当唯一ID
+                cricket.captureTime = getCurrentDate();
+                playerData.crickets.push(cricket);
+                savePlayerData();
+                logEl.innerHTML += `[${getCurrentTime()}] 恭喜！成功捕捉到${cricket.name}！已存入仓库～<br>`;
+            } else {
+                logEl.innerHTML += `[${getCurrentTime()}] 糟糕！蛐蛐挣脱了，逃跑了...<br>`;
+            }
+        }
+
+        // 生成随机蛐蛐（根据场景调整稀有度和属性）
+        function generateRandomCricket(scene) {
+            // 1. 根据场景确定稀有度权重
+            let rarityWeights = { common: 0, rare: 0, epic: 0, legend: 0 };
+            switch(scene) {
+                case "grass": // 草地：普通多
+                    rarityWeights = { common: 60, rare: 30, epic: 8, legend: 2 };
+                    break;
+                case "forest": // 树林：稀有多
+                    rarityWeights = { common: 30, rare: 50, epic: 15, legend: 5 };
+                    break;
+                case "cave": // 山洞：高防御
+                    rarityWeights = { common: 40, rare: 40, epic: 15, legend: 5 };
+                    break;
+                case "stream": // 溪边：高敏捷
+                    rarityWeights = { common: 40, rare: 40, epic: 15, legend: 5 };
+                    break;
+            }
+
+            // 2. 随机稀有度
+            const rarity = randomByWeight(rarityWeights);
+
+            // 3. 从对应稀有度的品种中随机选一个
+            const candidateTypes = cricketTypes.filter(type => type.rarity === rarity);
+            const selectedType = candidateTypes[Math.floor(Math.random() * candidateTypes.length)];
+
+            // 4. 生成随机属性（在基础属性范围内波动）
+            const attr = {
+                power: Math.floor(Math.random() * (selectedType.baseAttr.power[1] - selectedType.baseAttr.power[0] + 1)) + selectedType.baseAttr.power[0],
+                agility: Math.floor(Math.random() * (selectedType.baseAttr.agility[1] - selectedType.baseAttr.agility[0] + 1)) + selectedType.baseAttr.agility[0],
+                defense: Math.floor(Math.random() * (selectedType.baseAttr.defense[1] - selectedType.baseAttr.defense[0] + 1)) + selectedType.baseAttr.defense[0],
+                stamina: Math.floor(Math.random() * (selectedType.baseAttr.stamina[1] - selectedType.baseAttr.stamina[0] + 1)) + selectedType.baseAttr.stamina[0]
+            };
+
+            // 5. 场景属性加成（山洞+防御，溪边+敏捷）
+            if (scene === "cave") attr.defense += 2;
+            if (scene === "stream") attr.agility += 2;
+
+            // 6. 返回蛐蛐数据
+            return {
+                type: selectedType.type,
+                name: selectedType.name,
+                rarity: selectedType.rarity,
+                rarityName: selectedType.rarityName,
+                attr: attr,
+                skill: selectedType.skill,
+                skillDesc: selectedType.desc
+            };
+        }
+
+        // 切换对战模式（创建/加入）
+        function switchBattleMode() {
+            const mode = document.getElementById("battle-mode").value;
+            if (mode === "create") {
+                document.getElementById("create-room").style.display = "block";
+                document.getElementById("join-room").style.display = "none";
+            } else {
+                document.getElementById("create-room").style.display = "none";
+                document.getElementById("join-room").style.display = "block";
+            }
+            // 重置战斗状态
+            resetBattle();
+        }
+
+        // 创建对战房间
+        function createRoom() {
+            const cricketIndex = document.getElementById("battle-creator-cricket").value;
+            if (!cricketIndex) {
+                alert("请选择你的蛐蛐！");
+                return;
+            }
+            // 生成随机4位房间号
+            const roomId = Math.floor(Math.random() * 9000) + 1000;
+            // 保存房间数据
+            battleData.rooms[roomId] = {
+                creator: playerData.crickets[cricketIndex], // 房主蛐蛐
+                joiner: null, // 加入者蛐蛐（待加入）
+                status: "waiting", // 状态：waiting/playing/ended
+                turn: 0, // 回合数
+                buffs: { creator: {}, joiner: {} } // 增益/减益效果
+            };
+            // 设置当前玩家状态
+            battleData.currentRoom = roomId;
+            battleData.role = "creator";
+            // 更新页面
+            document.getElementById("room-id").value = roomId;
+            document.getElementById("creator-status").innerHTML = `房间已创建！等待对手加入...（房间号：${roomId}）`;
+            // 保存对战数据
+            saveBattleData();
+            // 开始轮询等待对手加入
+            startBattlePolling();
+        }
+
+        // 加入对战房间
+        function joinRoom() {
+            const roomId = document.getElementById("join-room-id").value;
+            const cricketIndex = document.getElementById("battle-joiner-cricket").value;
+            if (!roomId || !cricketIndex) {
+                alert("请输入房间号并选择你的蛐蛐！");
+                return;
+            }
+            // 检查房间是否存在
+            if (!battleData.rooms[roomId]) {
+                alert("房间不存在，请检查房间号！");
+                return;
+            }
+            // 检查房间是否空闲
+            if (battleData.rooms[roomId].status !== "waiting") {
+                alert("该房间已开始战斗或已结束，请选择其他房间！");
+                return;
+            }
+            // 加入房间
+            battleData.rooms[roomId].joiner = playerData.crickets[cricketIndex];
+            battleData.rooms[roomId].status = "playing"; // 开始战斗
+            // 设置当前玩家状态
+            battleData.currentRoom = roomId;
+            battleData.role = "joiner";
+            // 更新页面
+            document.getElementById("joiner-status").innerHTML = `成功加入房间！战斗开始！`;
+            // 保存对战数据
+            saveBattleData();
+            // 显示战斗区域
+            showBattleArena();
+        }
+
+        // 轮询等待对手加入（房主用）
+        function startBattlePolling() {
+            const pollInterval = setInterval(() => {
+                const room = battleData.rooms[battleData.currentRoom];
+                if (!room) {
+                    clearInterval(pollInterval);
+                    return;
+                }
+                // 对手已加入，开始战斗
+                if (room.status === "playing") {
+                    clearInterval(pollInterval);
+                    document.getElementById("creator-status").innerHTML = "对手已加入！战斗开始！";
+                    showBattleArena();
+                }
+                // 房间已结束，停止轮询
+                if (room.status === "ended") {
+                    clearInterval(pollInterval);
+                    document.getElementById("creator-status").innerHTML = "房间已结束！";
+                }
+            }, 1000);
+        }
+
+        // 显示战斗区域
+        function showBattleArena() {
+            const room = battleData.rooms[battleData.currentRoom];
+            const isCreator = battleData.role === "creator";
+            // 我的蛐蛐（当前玩家）和对手蛐蛐
+            const myCricket = isCreator ? room.creator : room.joiner;
+            const enemyCricket = isCreator ? room.joiner : room.creator;
+            // 更新战斗信息
+            document.getElementById("my-cricket-name").textContent = myCricket.name;
+            document.getElementById("my-power").textContent = myCricket.attr.power;
+            document.getElementById("my-agility").textContent = myCricket.attr.agility;
+            document.getElementById("my-defense").textContent = myCricket.attr.defense;
+            document.getElementById("my-stamina").textContent = myCricket.attr.stamina;
+            
+            document.getElementById("enemy-cricket-name").textContent = enemyCricket.name;
+            document.getElementById("enemy-power").textContent = enemyCricket.attr.power;
+            document.getElementById("enemy-agility").textContent = enemyCricket.attr.agility;
+            document.getElementById("enemy-defense").textContent = enemyCricket.attr.defense;
+            document.getElementById("enemy-stamina").textContent = enemyCricket.attr.stamina;
+            
+            // 显示战斗区域，启用下一回合按钮
+            document.getElementById("battle-arena").style.display = "block";
+            document.getElementById("battle-next-turn").disabled = false;
+            // 记录第一回合日志
+            const battleLog = document.getElementById("battle-log");
+            battleLog.innerHTML = `[回合1] 战斗开始！你的${myCricket.name} vs 对手的${enemyCricket.name}<br>`;
+            // 处理第一回合先后手
+            handleBattleTurn();
+        }
+
+        // 处理战斗回合
+        function handleBattleTurn() {
+            const room = battleData.rooms[battleData.currentRoom];
+            const isCreator = battleData.role === "creator";
+            const myCricket = isCreator ? room.creator : room.joiner;
+            const enemyCricket = isCreator ? room.joiner : room.creator;
+            const battleLog = document.getElementById("battle-log");
+            room.turn += 1;
+
+            // 1. 检查增益/减益效果（回合减少，生效）
+            updateBuffs(room, battleLog);
+
+            // 2. 判定先后手（敏捷高的先攻，相同则随机）
+            let firstAttacker = "me";
+            let secondAttacker = "enemy";
+            if (enemyCricket.attr.agility > myCricket.attr.agility) {
+                firstAttacker = "enemy";
+                secondAttacker = "me";
+            } else if (enemyCricket.attr.agility === myCricket.attr.agility) {
+                firstAttacker = Math.random() > 0.5 ? "me" : "enemy";
+                secondAttacker = firstAttacker === "me" ? "enemy" : "me";
+            }
+
+            // 3. 第一攻击者行动
+            battleLog.innerHTML += `<div class="battle-turn">[回合${room.turn}] ${firstAttacker === "me" ? "你的" : "对手的"}${firstAttacker === "me" ? myCricket.name : enemyCricket.name}先攻！</div>`;
+            const firstDamage = calculateDamage(
+                firstAttacker === "me" ? myCricket : enemyCricket,
+                firstAttacker === "me" ? enemyCricket : myCricket,
+                room,
+                firstAttacker,
+                battleLog
+            );
+            // 检查是否击败对手
+            if (firstAttacker === "me") {
+                enemyCricket.attr.stamina -= firstDamage;
+                battleLog.innerHTML += `[回合${room.turn}] 你的${myCricket.name}造成${firstDamage}点伤害！对手的${enemyCricket.name}剩余耐力：${Math.max(0, enemyCricket.attr.stamina)}<br>`;
+                if (enemyCricket.attr.stamina <= 0) {
+                    endBattle("win", battleLog, room);
+                    return;
+                }
+            } else {
+                myCricket.attr.stamina -= firstDamage;
+                battleLog.innerHTML += `[回合${room.turn}] 对手的${enemyCricket.name}造成${firstDamage}点伤害！你的${myCricket.name}剩余耐力：${Math.max(0, myCricket.attr.stamina)}<br>`;
+                if (myCricket.attr.stamina <= 0) {
+                    endBattle("lose", battleLog, room);
+                    return;
+                }
+            }
+
+            // 4. 第二攻击者行动
+            battleLog.innerHTML += `<div class="battle-turn">[回合${room.turn}] ${secondAttacker === "me" ? "你的" : "对手的"}${secondAttacker === "me" ? myCricket.name : enemyCricket.name}反击！</div>`;
+            const secondDamage = calculateDamage(
+                secondAttacker === "me" ? myCricket : enemyCricket,
+                secondAttacker === "me" ? enemyCricket : myCricket,
+                room,
+                secondAttacker,
+                battleLog
+            );
+            // 检查是否击败对手
+            if (secondAttacker === "me") {
+                enemyCricket.attr.stamina -= secondDamage;
+                battleLog.innerHTML += `[回合${room.turn}] 你的${myCricket.name}造成${secondDamage}点伤害！对手的${enemyCricket.name}剩余耐力：${Math.max(0, enemyCricket.attr.stamina)}<br>`;
+                if (enemyCricket.attr.stamina <= 0) {
+                    endBattle("win", battleLog, room);
+                    return;
+                }
+            } else {
+                myCricket.attr.stamina -= secondDamage;
+                battleLog.innerHTML += `[回合${room.turn}] 对手的${enemyCricket.name}造成${secondDamage}点伤害！你的${myCricket.name}剩余耐力：${Math.max(0, myCricket.attr.stamina)}<br>`;
+                if (myCricket.attr.stamina <= 0) {
+                    endBattle("lose", battleLog, room);
+                    return;
+                }
+            }
+
+            // 5. 回合结束，更新耐力显示
+            document.getElementById("my-stamina").textContent = Math.max(0, myCricket.attr.stamina);
+            document.getElementById("enemy-stamina").textContent = Math.max(0, enemyCricket.attr.stamina);
+        }
+
+        // 计算伤害（含技能效果）
+        function calculateDamage(attacker, defender, room, attackerRole, battleLog) {
+            const isMyAttack = attackerRole === "me";
+            const buffKey = isMyAttack ? "creator" : "joiner";
+            const enemyBuffKey = isMyAttack ? "joiner" : "creator";
+            let damage = 0;
+
+            // 基础伤害：力量 - 对手防御（最低1点）
+            let baseDamage = attacker.attr.power - defender.attr.defense;
+            if (baseDamage < 1) baseDamage = 1;
+
+            // 处理技能效果
+            switch(attacker.skill) {
+                case "猛咬":
+                    if (Math.random() > 0.5) {
+                        damage = baseDamage + 1;
+                        battleLog.innerHTML += `[技能触发] ${attacker.name}使用「猛咬」，额外造成1点伤害！<br>`;
+                    } else {
+                        damage = baseDamage;
+                    }
+                    break;
+                case "快攻":
+                    damage = baseDamage;
+                    if (Math.random() > 0.7) {
+                        battleLog.innerHTML += `[技能触发] ${attacker.name}使用「快攻」，准备再次攻击！<br>`;
+                        // 快攻额外攻击（后续处理）
+                        room.buffs[buffKey].doubleAttack = 1;
+                    }
+                    break;
+                case "紫雾":
+                    damage = baseDamage;
+                    // 降低对手防御2回合
+                    room.buffs[enemyBuffKey].defenseDown = 2;
+                    battleLog.innerHTML += `[技能触发] ${attacker.name}使用「紫雾」，对手防御降低1点（持续2回合）！<br>`;
+                    break;
+                case "铁头撞击":
+                    damage = baseDamage + 2; // 无视2点防御
+                    // 自身承受1点反伤
+                    attacker.attr.stamina -= 1;
+                    battleLog.innerHTML += `[技能触发] ${attacker.name}使用「铁头撞击」，无视对手2点防御，但自身承受1点反伤！<br>`;
+                    break;
+                case "极速突袭":
+                    damage = baseDamage;
+                    if (Math.random() > 0.6) {
+                        damage = baseDamage * 2;
+                        battleLog.innerHTML += `[技能触发] ${attacker.name}使用「极速突袭」，触发暴击！伤害翻倍！<br>`;
+                    } else {
+                        battleLog.innerHTML += `[技能触发] ${attacker.name}使用「极速突袭」，先手攻击生效！<br>`;
+                    }
+                    break;
+                case "狂怒":
+                    if (attacker.attr.stamina < attacker.baseStamina * 0.5) {
+                        damage = baseDamage + 3;
+                        battleLog.innerHTML += `[技能触发] ${attacker.name}进入「狂怒」状态，力量+3！<br>`;
+                    } else {
+                        damage = baseDamage;
+                    }
+                    break;
+                case "玉甲护体":
+                    // 恢复2点耐力
+                    attacker.attr.stamina = Math.min(attacker.baseStamina, attacker.attr.stamina + 2);
+                    battleLog.innerHTML += `[技能触发] ${attacker.name}使用「玉甲护体」，恢复2点耐力！<br>`;
+                    // 20%免疫伤害
+                    if (Math.random() > 0.8) {
+                        battleLog.innerHTML += `[技能触发] ${attacker.name}的「玉甲护体」免疫了本次伤害！<br>`;
+                        damage = 0;
+                    } else {
+                        damage = baseDamage;
+                    }
+                    break;
+                case "雷鸣震击":
+                    const extraDamage = Math.floor(defender.attr.stamina * 0.1);
+                    damage = baseDamage + extraDamage;
+                    battleLog.innerHTML += `[技能触发] ${attacker.name}使用「雷鸣震击」，造成${extraDamage}点额外伤害（对手当前耐力10%）！<br>`;
+                    break;
+                default:
+                    damage = baseDamage;
+            }
+
+            // 处理减益效果（如防御降低）
+            if (room.buffs[enemyBuffKey].defenseDown) {
+                damage += 1;
+                battleLog.innerHTML += `[减益生效] 对手防御降低1点，额外造成1点伤害！<br>`;
+            }
+
+            return damage;
+        }
+
+        // 更新增益/减益效果
+        function updateBuffs(room, battleLog) {
+            // 遍历双方buff
+            for (const role of ["creator", "joiner"]) {
+                const buffs = room.buffs[role];
+                for (const [buffType, duration] of Object.entries(buffs)) {
+                    if (duration <= 0) {
+                        delete buffs[buffType];
+                        continue;
+                    }
+                    // 减少持续回合
+                    buffs[buffType] -= 1;
+                    // 提示buff结束
+                    if (buffs[buffType] === 0) {
+                        const roleName = role === "creator" ? (battleData.role === "creator" ? "你的" : "对手的") : (battleData.role === "joiner" ? "你的" : "对手的");
+                        const buffDesc = buffType === "defenseDown" ? "防御降低" : "双重攻击";
+                        battleLog.innerHTML += `[buff结束] ${roleName}蛐蛐的「${buffDesc}」效果消失！<br>`;
+                        delete buffs[buffType];
+                    }
+                }
+            }
+        }
+
+        // 下一回合
+        function nextBattleTurn() {
+            const room = battleData.rooms[battleData.currentRoom];
+            if (room.status === "ended") {
+                alert("战斗已结束，请退出后重新创建/加入房间！");
+                return;
+            }
+            handleBattleTurn();
+        }
+
+        // 结束战斗
+        function endBattle(result, battleLog, room) {
+            room.status = "ended";
+            document.getElementById("battle-next-turn").disabled = true;
+            if (result === "win") {
+                battleLog.innerHTML += `<div style="color: #ff4500; font-weight: bold;">[战斗结束] 恭喜！你的蛐蛐获胜了！</div>`;
+            } else {
+                battleLog.innerHTML += `<div style="color: #ff4500; font-weight: bold;">[战斗结束] 很遗憾，你的蛐蛐战败了...</div>`;
+            }
+            // 保存对战数据（标记房间结束）
+            saveBattleData();
+        }
+
+        // 重置对战状态
+        function resetBattle() {
+            battleData.currentRoom = null;
+            battleData.role = null;
+            document.getElementById("battle-arena").style.display = "none";
+            document.getElementById("creator-status").innerHTML = "未创建房间";
+            document.getElementById("joiner-status").innerHTML = "未加入房间";
+            document.getElementById("join-room-id").value = "";
+            saveBattleData();
+        }
+
+        // 工具函数：获取场景名称
+        function getSceneName(scene) {
+            const sceneNames = {
+                grass: "郊外草地",
+                forest: "山林树丛",
+                cave: "石缝山洞",
+                stream: "溪边湿地"
+            };
+            return sceneNames[scene] || "未知场景";
+        }
+
+        // 工具函数：获取道具名称
+        function getToolName(tool) {
+            const toolNames = {
+                "normal-net": "普通捕虫网",
+                "high-net": "高级捕虫网",
+                "trap": "蛐蛐陷阱"
+            };
+            return toolNames[tool] || "未知道具";
+        }
+
+        // 工具函数：获取场景遇到蛐蛐的概率
+        function getSceneMeetRate(scene) {
+            const meetRates = {
+                grass: 0.8, // 草地容易遇到
+                forest: 0.7,
+                cave: 0.6,
+                stream: 0.75
+            };
+            return meetRates[scene] || 0.7;
+        }
+
+        // 工具函数：按权重随机
+        function randomByWeight(weights) {
+            let total = 0;
+            for (const key in weights) total += weights[key];
+            let random = Math.random() * total;
+            for (const key in weights) {
+                random -= weights[key];
+                if (random <= 0) return key;
+            }
+            return Object.keys(weights)[0];
+        }
+
+        // 工具函数：获取当前时间（时分秒）
+        function getCurrentTime() {
+            const now = new Date();
+            return `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+        }
+
+        // 工具函数：获取当前日期（年月日）
+        function getCurrentDate() {
+            const now = new Date();
+            return `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`;
+        }
+
+        // 保存玩家数据到LocalStorage
+        function savePlayerData() {
+            localStorage.setItem("cricketPlayerData", JSON.stringify(playerData));
+        }
+
+        // 保存对战数据到LocalStorage
+        function saveBattleData() {
+            localStorage.setItem("cricketBattleData", JSON.stringify(battleData));
+        }
+
+        // 初始化：刷新仓库
+        window.onload = function() {
+            refreshWarehouse();
+            refreshBattleCricketSelect();
+        };
+    </script>
+</body>
+</html>
